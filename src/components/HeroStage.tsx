@@ -535,7 +535,7 @@ export function HeroStage({
                     showSliceHint ? 'pb-11 sm:pb-12' : ''
                   }`}
                 >
-                  {/* Layer 1: Blendy Giant Word Behind Vegetable */}
+                  {/* Layer 1: Blendy Giant Word Framed Clearly Behind Vegetable */}
                   <div
                     ref={(el) => {
                       slideRefs.current[idx].word = el;
@@ -543,17 +543,17 @@ export function HeroStage({
                     className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center overflow-hidden will-change-transform"
                   >
                     <div
-                      className="flex w-full flex-col items-center justify-center"
+                      className="flex h-full w-full flex-col items-center justify-center"
                       style={{
                         transform: 'translate3d(calc(var(--cx, 0) * -12px), calc(var(--cy, 0) * -8px), 0)',
                       }}
                     >
                       {veg.wordLineTwo ? (
-                        <div className="flex w-full max-w-[1240px] flex-col items-center justify-center leading-[0.86]">
+                        <div className="flex h-full w-full max-w-[1240px] flex-col items-center justify-between py-2 leading-[0.86] sm:py-4 lg:h-auto lg:justify-center lg:py-0">
                           <span
                             className="font-display self-start pl-2 uppercase tracking-[-0.02em] drop-shadow-sm sm:pl-12"
                             style={{
-                              fontSize: 'clamp(3.35rem, 13.5vw, 12.6rem)',
+                              fontSize: 'clamp(4.1rem, 13.5vw, 13rem)',
                               color: veg.theme.wordTint,
                             }}
                           >
@@ -562,7 +562,7 @@ export function HeroStage({
                           <span
                             className="font-display self-end pr-2 uppercase tracking-[-0.02em] drop-shadow-sm sm:pr-12"
                             style={{
-                              fontSize: 'clamp(3.35rem, 13.5vw, 12.6rem)',
+                              fontSize: 'clamp(4.1rem, 13.5vw, 13rem)',
                               color: veg.theme.wordTint,
                             }}
                           >
@@ -570,18 +570,20 @@ export function HeroStage({
                           </span>
                         </div>
                       ) : (
-                        <span
-                          className="font-display m-0 whitespace-nowrap text-center uppercase leading-none tracking-[-0.02em]"
-                          style={{
-                            fontSize:
-                              veg.id === 'tomato' || veg.id === 'carrot'
-                                ? 'clamp(4.1rem, 17.8vw, 18rem)'
-                                : 'clamp(4.4rem, 18.8vw, 19rem)',
-                            color: veg.theme.wordTint,
-                          }}
-                        >
-                          {veg.wordLineOne}
-                        </span>
+                        <div className="flex h-full w-full items-start justify-center pt-2 sm:pt-4 lg:pt-1">
+                          <span
+                            className="font-display m-0 whitespace-nowrap text-center uppercase leading-[0.9] tracking-[-0.02em]"
+                            style={{
+                              fontSize:
+                                veg.id === 'onion'
+                                  ? 'clamp(5.4rem, 24.5vw, 18.5rem)'
+                                  : 'clamp(4.9rem, 21.8vw, 17.5rem)',
+                              color: veg.theme.wordTint,
+                            }}
+                          >
+                            {veg.wordLineOne}
+                          </span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -869,7 +871,10 @@ export function HeroStage({
                   <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--theme-accent)] sm:text-[11px] sm:tracking-[0.16em]">
                     {activeVeg.botanicalName} · {activeVeg.weightGrams}g Prepped
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--theme-cream)]/90 sm:text-sm">{activeVeg.tagline}</p>
+                  <h2 className="font-display mt-0.5 text-xl uppercase tracking-wide text-[var(--theme-cream)] sm:text-2xl">
+                    {activeVeg.name}
+                  </h2>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--theme-cream)]/90 sm:text-sm">{activeVeg.tagline}</p>
                 </div>
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--theme-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--theme-accent-bright)]">
                   Saves {activeCut.timeSavedMin}m

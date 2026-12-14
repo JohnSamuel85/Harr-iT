@@ -412,6 +412,8 @@ const Grainient = ({
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const view = { width: 1, height: 1, ratio: 1 };
     const ramp = new Float32Array(MAX_COLORS * 3);
+    const targetRamp = new Float32Array(MAX_COLORS * 3);
+    let rampSettled = true;
     const stirs = new Float32Array(MAX_STIRS * 4);
     const stirWeights = new Float32Array(MAX_STIRS);
     const twirls = new Float32Array(MAX_TWIRLS * 4);
@@ -431,17 +433,24 @@ const Grainient = ({
       const s = settingsRef.current;
       const key = `${s.colors.join(',')}|${s.lightMode}`;
       if (key === paletteKey) return;
+      const firstInit = paletteKey === '';
       paletteKey = key;
       const labs = s.colors.map(color => toLab(parse(color)));
       if (!s.lightMode) {
-        labs.forEach((lab, i) => ramp.set(lab, i * 3));
+        labs.forEach((lab, i) => targetRamp.set(lab, i * 3));
       } else {
         const blank = labs.map(([L]) => Math.abs(L - labs[0][0]) < 0.1);
         const tints = labs.filter((_, i) => !blank[i]).reverse();
         labs.forEach((_, i) => {
           const [L, a, b] = blank[i] ? [1, 0, 0] : (tints.shift() as number[]);
-          ramp.set([L + (1 - L) * LIFT, a * (1 - LIFT), b * (1 - LIFT)], i * 3);
+          targetRamp.set([L + (1 - L) * LIFT, a * (1 - LIFT), b * (1 - LIFT)], i * 3);
         });
+      }
+      if (firstInit || reduce) {
+        ramp.set(targetRamp);
+        rampSettled = true;
+      } else {
+        rampSettled = false;
       }
     };
 
@@ -581,9 +590,27 @@ const Grainient = ({
         frameSeed = (frameSeed + 1) % 97;
       }
       updateTouches(dt, view.width / view.height);
+      syncPalette();
+      if (!rampSettled) {
+        const blend = 1 - Math.exp(-dt * 12);
+        let maxDiff = 0;
+        for (let i = 0; i < ramp.length; i++) {
+          const diff = targetRamp[i] - ramp[i];
+          ramp[i] += diff * blend;
+          if (Math.abs(diff) > maxDiff) maxDiff = Math.abs(diff);
+        }
+        if (maxDiff < 0.001) {
+          ramp.set(targetRamp);
+          rampSettled = true;
+        }
+      }
       draw();
       const busy =
-        (!reduce && (s.speed > 0 || s.grainAnimated)) || introClock < 1 || trail.length > 0 || spins.length > 0;
+        !rampSettled ||
+        (!reduce && (s.speed > 0 || s.grainAnimated)) ||
+        introClock < 1 ||
+        trail.length > 0 ||
+        spins.length > 0;
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };

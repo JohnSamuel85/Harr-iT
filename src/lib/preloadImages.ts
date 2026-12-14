@@ -1,6 +1,7 @@
 import { VEGETABLES } from '@/data/vegetables';
 
 let started = false;
+const retainedImages: HTMLImageElement[] = [];
 
 /**
  * Preloads and decodes every Google Stitch vegetable image upfront so switching
@@ -27,6 +28,7 @@ export function preloadAllVegetableImages(): void {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
+    retainedImages.push(img);
     if (typeof img.decode === 'function') {
       img.decode().catch(() => {});
     }

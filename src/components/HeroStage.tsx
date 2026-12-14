@@ -94,6 +94,7 @@ export function HeroStage({
   boxPillRef,
 }: HeroStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const stageSlotRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<SlideRefs[]>(
     VEGETABLES.map(() => ({ slide: null, word: null, center: null, mid: null, corner: null }))
   );
@@ -134,15 +135,19 @@ export function HeroStage({
 
   const unitPrice = activeVeg.pricePerPack + activeCut.priceDelta;
 
-  // Apply current motionRef values directly to GPU DOM styles
+  // Apply current motionRef values directly to GPU DOM styles (keep layers warm, skip idle slides)
   const paintSlides = useCallback(() => {
     motionRef.current.forEach((st, idx) => {
       const refs = slideRefs.current[idx];
       if (!refs?.slide) return;
-      const visible = st.opacity > 0.005 || st.targetOpacity > 0;
-      refs.slide.style.visibility = visible ? 'visible' : 'hidden';
+      const isVisible = st.opacity > 0.005 || st.targetOpacity > 0;
       refs.slide.style.opacity = st.opacity.toFixed(4);
       refs.slide.style.zIndex = String(st.zIndex);
+
+      if (!isVisible && refs.slide.dataset.paintedIdle === '1') {
+        return;
+      }
+      refs.slide.dataset.paintedIdle = isVisible ? '0' : '1';
 
       if (refs.word) {
         refs.word.style.transform = `translate3d(${st.wordX.toFixed(1)}px, 0, 0)`;
@@ -297,13 +302,63 @@ export function HeroStage({
     startPhysicsLoop();
   }, [activeIdx, paintSlides, startPhysicsLoop]);
 
+  // Keep the middle hero stage cleanly aligned between top HUD and bottom dock without forced reflows on switch
+  useLayoutEffect(() => {
+    const stageEl = stageRef.current;
+    const slotEl = stageSlotRef.current;
+    if (!stageEl || !slotEl) return;
+
+    let lastTop = -1;
+    let lastHeight = -1;
+    let rafId = 0;
+
+    const updateSlotBounds = () => {
+      const stageRect = stageEl.getBoundingClientRect();
+      const slotRect = slotEl.getBoundingClientRect();
+      const top = Math.max(0, Math.round(slotRect.top - stageRect.top));
+      const height = Math.max(220, Math.round(slotRect.height));
+      if (top !== lastTop) {
+        lastTop = top;
+        stageEl.style.setProperty('--stage-slot-top', `${top}px`);
+      }
+      if (height !== lastHeight) {
+        lastHeight = height;
+        stageEl.style.setProperty('--stage-slot-h', `${height}px`);
+      }
+    };
+
+    const scheduleMeasure = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        updateSlotBounds();
+      });
+    };
+
+    updateSlotBounds();
+    const ro = new ResizeObserver(scheduleMeasure);
+    ro.observe(stageEl);
+    ro.observe(slotEl);
+    window.addEventListener('resize', scheduleMeasure);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro.disconnect();
+      window.removeEventListener('resize', scheduleMeasure);
+    };
+  }, []);
+
   // Sliding underline on top vegetable tabs
   useEffect(() => {
-    const btn = tabRefs.current[activeIdx];
-    const line = ulineRef.current;
-    if (!btn || !line) return;
-    line.style.width = `${btn.offsetWidth}px`;
-    line.style.transform = `translateX(${btn.offsetLeft}px)`;
+    const syncUnderline = () => {
+      const btn = tabRefs.current[activeIdx];
+      const line = ulineRef.current;
+      if (!btn || !line) return;
+      line.style.width = `${btn.offsetWidth}px`;
+      line.style.transform = `translateX(${btn.offsetLeft}px)`;
+    };
+    syncUnderline();
+    window.addEventListener('resize', syncUnderline);
+    return () => window.removeEventListener('resize', syncUnderline);
   }, [activeIdx]);
 
   // Bump counter pill animation on box update
@@ -375,7 +430,7 @@ export function HeroStage({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!stageRef.current) return;
+    if (e.pointerType === 'touch' || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     targetCursorRef.current = {
       x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -445,8 +500,8 @@ export function HeroStage({
       onPointerMove={handlePointerMove}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      aria-label="PrepIt Fresh Vegetable Showcase"
-      className="relative min-h-[100svh] w-full overflow-hidden select-none bg-[#0F2D1E]"
+      aria-label="HARR-!T Fresh Vegetable Showcase"
+      className="relative flex min-h-[100svh] w-full flex-col overflow-hidden select-none bg-[var(--theme-bg)]"
       style={{ '--cx': 0, '--cy': 0 } as React.CSSProperties}
     >
       {/* Persistent Pre-Mounted 4-Slide Pool driven exclusively by GPU rAF physics (zero React style conflicts) */}
@@ -459,6 +514,7 @@ export function HeroStage({
               ref={(el) => {
                 slideRefs.current[idx].slide = el;
               }}
+              data-slide-active={isCurrent ? 'true' : 'false'}
               aria-hidden={!isCurrent}
               className="absolute inset-0 overflow-hidden will-change-[opacity]"
               style={{
@@ -466,9 +522,19 @@ export function HeroStage({
                 backgroundImage: `radial-gradient(ellipse 68% 58% at 52% 46%, ${veg.theme.backdropSecondary}cc, ${veg.theme.backdrop})`,
               }}
             >
-              {/* Slide center stage positioning matching Hero UI layout */}
-              <div className="mx-auto flex min-h-[100svh] max-w-[1440px] flex-col justify-center px-5 md:px-10">
-                <div className="relative flex h-[340px] w-full items-center justify-center sm:h-[400px] lg:h-[min(46svh,440px)]">
+              {/* Slide center stage locked cleanly inside the unobstructed HUD stage slot */}
+              <div
+                className="pointer-events-none absolute inset-x-0 mx-auto flex max-w-[1440px] items-center justify-center px-4 md:px-10"
+                style={{
+                  top: 'var(--stage-slot-top, 112px)',
+                  height: 'var(--stage-slot-h, 360px)',
+                }}
+              >
+                <div
+                  className={`relative flex h-full w-full items-center justify-center transition-[padding] duration-300 ${
+                    showSliceHint ? 'pb-11 sm:pb-12' : ''
+                  }`}
+                >
                   {/* Layer 1: Blendy Giant Word Behind Vegetable */}
                   <div
                     ref={(el) => {
@@ -485,18 +551,18 @@ export function HeroStage({
                       {veg.wordLineTwo ? (
                         <div className="flex w-full max-w-[1240px] flex-col items-center justify-center leading-[0.86]">
                           <span
-                            className="font-display self-start pl-3 uppercase tracking-[-0.02em] drop-shadow-sm sm:pl-12"
+                            className="font-display self-start pl-2 uppercase tracking-[-0.02em] drop-shadow-sm sm:pl-12"
                             style={{
-                              fontSize: 'clamp(4.4rem, 13.5vw, 12.6rem)',
+                              fontSize: 'clamp(3.35rem, 13.5vw, 12.6rem)',
                               color: veg.theme.wordTint,
                             }}
                           >
                             {veg.wordLineOne}
                           </span>
                           <span
-                            className="font-display self-end pr-3 uppercase tracking-[-0.02em] drop-shadow-sm sm:pr-12"
+                            className="font-display self-end pr-2 uppercase tracking-[-0.02em] drop-shadow-sm sm:pr-12"
                             style={{
-                              fontSize: 'clamp(4.4rem, 13.5vw, 12.6rem)',
+                              fontSize: 'clamp(3.35rem, 13.5vw, 12.6rem)',
                               color: veg.theme.wordTint,
                             }}
                           >
@@ -509,8 +575,8 @@ export function HeroStage({
                           style={{
                             fontSize:
                               veg.id === 'tomato' || veg.id === 'carrot'
-                                ? 'clamp(5.2rem, 18.5vw, 18rem)'
-                                : 'clamp(5.5rem, 19.5vw, 19rem)',
+                                ? 'clamp(4.1rem, 17.8vw, 18rem)'
+                                : 'clamp(4.4rem, 18.8vw, 19rem)',
                             color: veg.theme.wordTint,
                           }}
                         >
@@ -536,7 +602,7 @@ export function HeroStage({
                           style={{
                             left: `${piece.xPct}%`,
                             top: `${piece.yPct}%`,
-                            width: `clamp(96px, ${piece.widthPx / 12}vw, ${piece.widthPx}px)`,
+                            width: `clamp(84px, ${piece.widthPx / 12}vw, ${piece.widthPx}px)`,
                             transform: `translate(-50%, -50%) translate3d(calc(var(--cx, 0) * ${piece.parallaxFactor * 36}px), calc(var(--cy, 0) * ${piece.parallaxFactor * 26}px), 0) ${piece.flipX ? 'scaleX(-1)' : ''}`,
                           }}
                         >
@@ -563,7 +629,9 @@ export function HeroStage({
                     ref={(el) => {
                       slideRefs.current[idx].center = el;
                     }}
-                    className="pointer-events-auto relative z-20 h-[330px] w-[330px] will-change-transform sm:h-[390px] sm:w-[410px] lg:h-[min(44svh,430px)] lg:w-[490px]"
+                    className={`relative z-20 h-[min(100%,290px)] w-[min(78vw,310px)] max-w-full will-change-transform sm:h-[min(100%,370px)] sm:w-[400px] lg:h-[min(100%,430px)] lg:w-[490px] ${
+                      isCurrent ? 'pointer-events-auto' : 'pointer-events-none'
+                    }`}
                   >
                     <StitchVegetableStage
                       vegetable={veg}
@@ -572,48 +640,48 @@ export function HeroStage({
                       onCanvasSlice={triggerHeroSlice}
                     />
                   </div>
-
-                  {/* Layer 4: Blendy Blurred Foreground Corner Herbs & Produce */}
-                  <div
-                    ref={(el) => {
-                      slideRefs.current[idx].corner = el;
-                    }}
-                    className="pointer-events-none absolute inset-0 z-20 will-change-transform"
-                  >
-                    {veg.floatingPieces
-                      .filter((p) => p.blurredCorner)
-                      .map((piece, cIdx) => (
-                        <div
-                          key={`${veg.id}-corner-${cIdx}`}
-                          className="absolute hidden md:block"
-                          style={{
-                            left: `${piece.xPct}%`,
-                            top: `${piece.yPct}%`,
-                            width: `${piece.widthPx}px`,
-                            transform: `translate(-50%, -50%) translate3d(calc(var(--cx, 0) * ${piece.parallaxFactor * 52}px), calc(var(--cy, 0) * ${piece.parallaxFactor * 38}px), 0)`,
-                            filter: 'blur(7px)',
-                            opacity: 0.85,
-                          }}
-                        >
-                          <img
-                            src={piece.src}
-                            alt=""
-                            aria-hidden="true"
-                            decoding="async"
-                            loading="eager"
-                            className="produce-bob h-auto w-full object-contain"
-                            style={
-                              {
-                                '--r0': `${piece.rotateDeg}deg`,
-                                '--dur': `${piece.bobDuration}s`,
-                                '--delay': `${piece.bobDelay}s`,
-                              } as React.CSSProperties
-                            }
-                          />
-                        </div>
-                      ))}
-                  </div>
                 </div>
+              </div>
+
+              {/* Layer 4: Blendy Blurred Foreground Corner Herbs & Produce framing viewport perimeter */}
+              <div
+                ref={(el) => {
+                  slideRefs.current[idx].corner = el;
+                }}
+                className="pointer-events-none absolute inset-0 z-20 will-change-transform"
+              >
+                {veg.floatingPieces
+                  .filter((p) => p.blurredCorner)
+                  .map((piece, cIdx) => (
+                    <div
+                      key={`${veg.id}-corner-${cIdx}`}
+                      className="absolute hidden md:block"
+                      style={{
+                        left: `${piece.xPct}%`,
+                        top: `${piece.yPct}%`,
+                        width: `${piece.widthPx}px`,
+                        transform: `translate(-50%, -50%) translate3d(calc(var(--cx, 0) * ${piece.parallaxFactor * 52}px), calc(var(--cy, 0) * ${piece.parallaxFactor * 38}px), 0)`,
+                        filter: 'blur(7px)',
+                        opacity: 0.85,
+                      }}
+                    >
+                      <img
+                        src={piece.src}
+                        alt=""
+                        aria-hidden="true"
+                        decoding="async"
+                        loading="eager"
+                        className="produce-bob h-auto w-full object-contain"
+                        style={
+                          {
+                            '--r0': `${piece.rotateDeg}deg`,
+                            '--dur': `${piece.bobDuration}s`,
+                            '--delay': `${piece.bobDelay}s`,
+                          } as React.CSSProperties
+                        }
+                      />
+                    </div>
+                  ))}
               </div>
             </div>
           );
@@ -623,7 +691,7 @@ export function HeroStage({
       {/* Subtle Shared Atmospheric Grain Overlay over All Slides */}
       <div className="pointer-events-none absolute inset-0 z-[5] opacity-30 mix-blend-soft-light">
         <Grainient
-          colors={['#0F2D1E', '#1E462F', '#295736', '#A3E635']}
+          colors={activeVeg.theme.grainColors}
           type="radial"
           speed={0.42}
           flow={0.4}
@@ -637,24 +705,24 @@ export function HeroStage({
       <div className="botanical-grain pointer-events-none absolute inset-0 z-[6]" />
 
       {/* Subtle top navigation anchored above slides (z-30) */}
-      <header className="relative z-30 mx-auto flex max-w-[1440px] items-center justify-between px-5 pt-3.5 md:px-10 md:pt-5">
+      <header className="relative z-30 mx-auto flex w-full max-w-[1440px] shrink-0 items-center justify-between gap-3 px-4 pt-3 sm:px-5 sm:pt-4 md:px-10 md:pt-5">
         <a
           href="#top"
-          className="group flex items-center gap-2.5 text-[#F6F4EA] no-underline"
-          aria-label="PrepIt Home"
+          className="group flex shrink-0 items-center gap-2 text-[var(--theme-cream)] no-underline sm:gap-2.5"
+          aria-label="HARR-!T Home"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#A3E635]/40 bg-[#0F2D1E]/75 shadow-lg backdrop-blur-md transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-            <Leaf className="h-5 w-5 text-[#A3E635]" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--theme-accent)]/40 bg-[var(--theme-bg)]/75 shadow-lg backdrop-blur-md transition-[transform,background-color,border-color] duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-10 sm:w-10 sm:rounded-2xl">
+            <Leaf className="h-4 w-4 text-[var(--theme-accent)] sm:h-5 sm:w-5" />
           </span>
-          <span className="font-logo text-3xl font-extrabold tracking-tight text-[#F6F4EA] md:text-4xl">
-            Prep<span className="text-[#A3E635]">It</span>
+          <span className="font-logo text-2xl font-extrabold tracking-tight text-[var(--theme-cream)] sm:text-3xl md:text-4xl">
+            HARR-<span className="text-[var(--theme-accent)]">!T</span>
           </span>
         </a>
 
-        {/* Blendy Vegetable Tabs with animated fresh-lime underline */}
+        {/* Blendy Vegetable Tabs with animated theme-accent underline */}
         <nav
           aria-label="Select featured vegetable"
-          className="relative hidden items-center gap-8 text-sm font-semibold tracking-wide text-[#F6F4EA]/90 lg:flex xl:gap-11 xl:text-base"
+          className="relative hidden items-center gap-5 text-sm font-semibold tracking-wide text-[var(--theme-cream)]/90 lg:flex xl:gap-11 xl:text-base"
         >
           {VEGETABLES.map((veg, idx) => (
             <button
@@ -664,8 +732,8 @@ export function HeroStage({
               }}
               onClick={() => switchTo(idx)}
               aria-current={idx === activeIdx ? 'true' : undefined}
-              className={`relative py-2 transition-colors ${
-                idx === activeIdx ? 'text-[#B7F04F]' : 'text-[#F6F4EA]/80 hover:text-[#F6F4EA]'
+              className={`relative whitespace-nowrap py-2 transition-colors ${
+                idx === activeIdx ? 'text-[var(--theme-accent-bright)]' : 'text-[var(--theme-cream)]/80 hover:text-[var(--theme-cream)]'
               }`}
             >
               {veg.name}
@@ -673,21 +741,21 @@ export function HeroStage({
           ))}
           <span
             ref={ulineRef}
-            className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-[#A3E635] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-[var(--theme-accent)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           />
         </nav>
 
         {/* Quick Anchors + My Prep Box CTA Pill */}
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex shrink-0 items-center gap-3 md:gap-5">
           <a
             href="#slicing-lab"
-            className="hidden text-sm font-medium text-[#F6F4EA]/85 underline-offset-4 hover:text-[#A3E635] hover:underline sm:inline-block"
+            className="hidden whitespace-nowrap text-sm font-medium text-[var(--theme-cream)]/85 underline-offset-4 hover:text-[var(--theme-accent)] hover:underline sm:inline-block"
           >
             Slicing Lab
           </a>
           <a
             href="#prep-process"
-            className="hidden text-sm font-medium text-[#F6F4EA]/85 underline-offset-4 hover:text-[#A3E635] hover:underline xl:inline-block"
+            className="hidden whitespace-nowrap text-sm font-medium text-[var(--theme-cream)]/85 underline-offset-4 hover:text-[var(--theme-accent)] hover:underline xl:inline-block"
           >
             How It Preps
           </a>
@@ -695,13 +763,13 @@ export function HeroStage({
             ref={boxPillRef}
             onClick={onOpenBoxDrawer}
             aria-label={`Open My Prep Box (${totalPacked} packs)`}
-            className="flex items-center gap-2.5 rounded-full border border-[#F6F4EA]/25 bg-[#F6F4EA] px-4 py-2 text-sm font-bold text-[#0F2D1E] shadow-xl transition-transform hover:scale-[1.03] active:scale-95 md:px-5 md:py-2.5"
+            className="flex items-center gap-2 rounded-full border border-[var(--theme-cream)]/25 bg-[var(--theme-cream)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-accent-ink)] shadow-xl transition-[transform,background-color,color,border-color] duration-300 hover:scale-[1.03] active:scale-95 sm:gap-2.5 sm:px-4 sm:py-2 sm:text-sm md:px-5 md:py-2.5"
           >
-            <ShoppingBag className="h-4 w-4 text-[#14532D]" />
-            <span>My Prep Box</span>
+            <ShoppingBag className="h-3.5 w-3.5 text-[var(--theme-bg-secondary)] sm:h-4 sm:w-4" />
+            <span className="whitespace-nowrap">My Prep Box</span>
             <span
               ref={badgeRef}
-              className="grid h-6 min-w-6 place-items-center rounded-full bg-[#0F2D1E] px-1.5 text-xs font-extrabold text-[#A3E635]"
+              className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--theme-bg)] px-1.5 text-[11px] font-extrabold text-[var(--theme-accent)] sm:h-6 sm:min-w-6 sm:text-xs"
             >
               {totalPacked}
             </span>
@@ -710,33 +778,35 @@ export function HeroStage({
       </header>
 
       {/* Mobile tab strip */}
-      <div className="relative z-30 mt-2 flex justify-center gap-2 px-4 lg:hidden">
-        {VEGETABLES.map((veg, idx) => (
-          <button
-            key={veg.id}
-            onClick={() => switchTo(idx)}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-              idx === activeIdx
-                ? 'bg-[#A3E635] text-[#0F2D1E] shadow'
-                : 'bg-[#0F2D1E]/55 text-[#F6F4EA]/85 backdrop-blur'
-            }`}
-          >
-            {veg.id === 'tomato' ? 'Tomato' : veg.id === 'onion' ? 'Onion' : veg.id === 'carrot' ? 'Carrot' : 'Ridge Gourd'}
-          </button>
-        ))}
+      <div className="relative z-30 mt-2.5 shrink-0 px-4 lg:hidden">
+        <div className="no-scrollbar mx-auto flex max-w-full flex-nowrap items-center justify-start gap-1.5 overflow-x-auto sm:justify-center sm:gap-2">
+          {VEGETABLES.map((veg, idx) => (
+            <button
+              key={veg.id}
+              onClick={() => switchTo(idx)}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                idx === activeIdx
+                  ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-ink)] shadow'
+                  : 'border border-[var(--theme-cream)]/14 bg-[var(--theme-bg)]/55 text-[var(--theme-cream)]/85 backdrop-blur'
+              }`}
+            >
+              {veg.id === 'tomato' ? 'Tomato' : veg.id === 'onion' ? 'Onion' : veg.id === 'carrot' ? 'Carrot' : 'Ridge Gourd'}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Foreground HUD Frame: Top Bar, Center Click Trigger, Bottom Dock */}
-      <div className="pointer-events-none relative z-30 mx-auto flex min-h-[calc(100svh-76px)] max-w-[1440px] flex-col justify-between px-5 pb-4 pt-2 md:px-10 md:pb-5">
+      {/* Foreground HUD Frame: Top Bar, Synced Stage Slot, Bottom Dock */}
+      <div className="pointer-events-none relative z-30 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between gap-2 px-4 pb-4 pt-2 sm:px-5 md:px-10 md:pb-5">
         {/* Top Eyebrow & Cut Mode Pill Bar */}
-        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-[#F6F4EA]/90">
-            <Sparkles className="h-4 w-4 text-[#A3E635]" />
+        <div className="pointer-events-auto flex shrink-0 flex-col gap-2 pt-1 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--theme-cream)]/90 sm:gap-3 sm:text-xs sm:tracking-[0.22em]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent)] sm:h-4 sm:w-4" />
             <span>Fresh Harvest</span>
-            <span className="h-[1.5px] w-7 bg-[#A3E635]/70" />
-            <span className="tabular-nums text-[#A3E635]">{activeVeg.indexLabel}</span>
+            <span className="h-[1.5px] w-5 bg-[var(--theme-accent)]/70 sm:w-7" />
+            <span className="tabular-nums text-[var(--theme-accent)]">{activeVeg.indexLabel}</span>
             {activeVeg.badge && (
-              <span className="rounded-full border border-[#A3E635]/40 bg-[#0F2D1E]/60 px-2.5 py-0.5 text-[10px] tracking-[0.16em] text-[#B7F04F]">
+              <span className="rounded-full border border-[var(--theme-accent)]/40 bg-[var(--theme-bg)]/60 px-2 py-0.5 text-[10px] tracking-[0.14em] text-[var(--theme-accent-bright)] sm:px-2.5 sm:tracking-[0.16em]">
                 {activeVeg.badge}
               </span>
             )}
@@ -745,7 +815,7 @@ export function HeroStage({
           <div
             role="group"
             aria-label="Mid-air slicing mode"
-            className="flex items-center gap-1 rounded-full border border-[#F6F4EA]/18 bg-[#0F2D1E]/65 p-1 backdrop-blur-md"
+            className="no-scrollbar flex max-w-full flex-nowrap items-center gap-1 self-start overflow-x-auto rounded-full border border-[var(--theme-cream)]/18 bg-[var(--theme-bg)]/65 p-1 backdrop-blur-md md:self-auto"
           >
             {CUT_MODE_TABS.map((tab) => {
               const active = cutMode === tab.id;
@@ -756,10 +826,10 @@ export function HeroStage({
                     onChangeCutMode(tab.id);
                     setSliceTrigger((v) => v + 1);
                   }}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition sm:text-xs ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
                     active
-                      ? 'bg-[#A3E635] text-[#0F2D1E] shadow-sm'
-                      : 'text-[#F6F4EA]/80 hover:text-[#F6F4EA]'
+                      ? 'bg-[var(--theme-accent)] text-[var(--theme-accent-ink)] shadow-sm'
+                      : 'text-[var(--theme-cream)]/80 hover:text-[var(--theme-cream)]'
                   }`}
                 >
                   {tab.label}
@@ -769,41 +839,44 @@ export function HeroStage({
           </div>
         </div>
 
-        {/* Spacer keeping first-time click-to-slice prompt centered below the hero vegetable */}
-        <div className="relative my-auto flex h-[340px] w-full items-end justify-center sm:h-[400px] lg:h-[min(46svh,440px)]">
+        {/* Dedicated unobstructed stage viewport slot (auto-measured onto background slide layers) */}
+        <div
+          ref={stageSlotRef}
+          className="relative flex min-h-[250px] w-full flex-1 items-end justify-center pb-1 sm:min-h-[310px] sm:pb-2 lg:min-h-[340px]"
+        >
           {showSliceHint && (
             <button
               ref={hintBtnRef}
               onClick={triggerHeroSlice}
-              className="pointer-events-auto group mb-2 flex items-center gap-2 rounded-full border border-[#A3E635]/50 bg-[#0F2D1E]/85 px-4 py-1.5 text-xs font-semibold text-[#F6F4EA] shadow-lg backdrop-blur-md transition hover:border-[#A3E635] hover:bg-[#14532D] active:scale-95"
+              className="pointer-events-auto group mb-1 flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--theme-accent)]/50 bg-[var(--theme-bg)]/85 px-3.5 py-1.5 text-xs font-semibold text-[var(--theme-cream)] shadow-lg backdrop-blur-md transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-bg-secondary)] active:scale-95 sm:mb-2 sm:px-4"
             >
-              <Scissors className="h-3.5 w-3.5 text-[#A3E635] transition-transform duration-300 group-hover:rotate-[-18deg]" />
+              <Scissors className="h-3.5 w-3.5 text-[var(--theme-accent)] transition-transform duration-300 group-hover:rotate-[-18deg]" />
               <span>Click vegetable to slice mid-air</span>
             </button>
           )}
         </div>
 
-        {/* Bottom Dock: Protein Snap Shop Buy/Prep Bar (Left) + Tilted Vegetable Lineup Carousel (Right) */}
-        <div className="pointer-events-auto grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
+        {/* Bottom Dock: Protein Snap Shop Buy/Prep Bar (Left) + Scroll Hint + Tilted Vegetable Lineup Carousel (Right) */}
+        <div className="pointer-events-auto grid shrink-0 grid-cols-1 items-end gap-3.5 sm:gap-4 lg:grid-cols-[minmax(0,1.08fr)_auto_minmax(0,1fr)]">
           {/* Bottom-Left Prep & Cut Block */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0">
             <div
               ref={infoCardRef}
-              className="rounded-3xl border border-[#F6F4EA]/15 bg-[#0F2D1E]/75 p-3.5 backdrop-blur-xl md:p-4"
+              className="rounded-3xl border border-[var(--theme-cream)]/15 bg-[var(--theme-bg)]/80 p-3.5 backdrop-blur-md transition-colors duration-300 sm:p-4"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#A3E635]">
+              <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--theme-accent)] sm:text-[11px] sm:tracking-[0.16em]">
                     {activeVeg.botanicalName} · {activeVeg.weightGrams}g Prepped
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-[#F6F4EA]/90">{activeVeg.tagline}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--theme-cream)]/90 sm:text-sm">{activeVeg.tagline}</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#A3E635]/15 px-2.5 py-1 text-[11px] font-semibold text-[#B7F04F]">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--theme-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--theme-accent-bright)]">
                   Saves {activeCut.timeSavedMin}m
                 </span>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5 sm:mt-3">
                 {activeVeg.cuts.map((cut) => {
                   const selected = cut.id === activeCut.id;
                   return (
@@ -814,10 +887,10 @@ export function HeroStage({
                         setSliceTrigger((s) => s + 1);
                         if (cutMode === 'whole') onChangeCutMode('sliced');
                       }}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      className={`rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition sm:px-3 sm:py-1 sm:text-xs ${
                         selected
-                          ? 'border-[#A3E635] bg-[#A3E635] font-semibold text-[#0F2D1E]'
-                          : 'border-[#F6F4EA]/20 bg-white/5 text-[#F6F4EA]/85 hover:border-[#A3E635]/50'
+                          ? 'border-[var(--theme-accent)] bg-[var(--theme-accent)] font-semibold text-[var(--theme-accent-ink)]'
+                          : 'border-[var(--theme-cream)]/20 bg-white/5 text-[var(--theme-cream)]/85 hover:border-[var(--theme-accent)]/50'
                       }`}
                     >
                       {cut.name}
@@ -826,50 +899,50 @@ export function HeroStage({
                 })}
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <button
                   onClick={() => onOpenSpecsDrawer(activeVeg)}
-                  className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#F6F4EA]/90 underline decoration-[#A3E635]/70 underline-offset-4 hover:text-[#A3E635]"
+                  className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--theme-cream)]/90 underline decoration-[var(--theme-accent)]/70 underline-offset-4 hover:text-[var(--theme-accent)]"
                 >
                   <span>Prep specs & nutrition</span>
                   <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
                 </button>
-                <span className="text-xs text-[#F6F4EA]/65">Fresh {activeVeg.shelfLifeDays}d cold-chain</span>
+                <span className="text-[11px] text-[var(--theme-cream)]/65 sm:text-xs">Fresh {activeVeg.shelfLifeDays}d cold-chain</span>
               </div>
 
-              <div className="mt-2.5 flex items-center gap-3">
-                <div className="flex h-11 items-center rounded-full border border-[#F6F4EA]/30 bg-[#0B2216]/75 px-1">
+              <div className="mt-2.5 flex items-center gap-2 sm:gap-3">
+                <div className="flex h-10 shrink-0 items-center rounded-full border border-[var(--theme-cream)]/30 bg-[var(--theme-surface-dark)]/75 px-0.5 sm:h-11 sm:px-1">
                   <button
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     disabled={qty <= 1}
                     aria-label="Decrease pack quantity"
-                    className="grid h-9 w-9 place-items-center rounded-full text-[#F6F4EA] transition hover:bg-white/10 disabled:opacity-35"
+                    className="grid h-8 w-8 place-items-center rounded-full text-[var(--theme-cream)] transition hover:bg-white/10 disabled:opacity-35 sm:h-9 sm:w-9"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <output className="min-w-7 text-center text-sm font-bold tabular-nums text-[#F6F4EA]">
+                  <output className="min-w-6 text-center text-xs font-bold tabular-nums text-[var(--theme-cream)] sm:min-w-7 sm:text-sm">
                     {qty}
                   </output>
                   <button
                     onClick={() => setQty((q) => Math.min(6, q + 1))}
                     aria-label="Increase pack quantity"
-                    className="grid h-9 w-9 place-items-center rounded-full text-[#F6F4EA] transition hover:bg-white/10"
+                    className="grid h-8 w-8 place-items-center rounded-full text-[var(--theme-cream)] transition hover:bg-white/10 sm:h-9 sm:w-9"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <Magnet padding={40} magnetStrength={0.28} className="flex-1">
+                <Magnet padding={10} magnetStrength={6} maxOffset={8} className="min-w-0 flex-1">
                   <button
                     onClick={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect();
                       onAddToBox(activeVeg, activeCut.id, qty, rect);
                       setQty(1);
                     }}
-                    className="flex h-11 w-full items-center justify-between rounded-full bg-[#A3E635] px-5 text-sm font-bold text-[#0F2D1E] shadow-[0_12px_30px_rgba(163,230,53,0.28)] transition hover:bg-[#B7F04F] active:scale-[0.97]"
+                    className="flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-full bg-[var(--theme-accent)] px-3.5 text-xs font-bold text-[var(--theme-accent-ink)] shadow-[0_12px_30px_rgba(var(--theme-accent-rgb),0.28)] transition hover:bg-[var(--theme-accent-bright)] active:scale-[0.97] sm:h-11 sm:px-5 sm:text-sm"
                   >
                     <span>Add to Prep Box</span>
-                    <span className="border-l border-[#0F2D1E]/25 pl-3 tabular-nums">
+                    <span className="border-l border-[var(--theme-accent-ink)]/25 pl-2.5 tabular-nums sm:pl-3">
                       ${(unitPrice * qty).toFixed(2)}
                     </span>
                   </button>
@@ -879,27 +952,27 @@ export function HeroStage({
           </div>
 
           {/* Center Scroll Hint */}
-          <div className="order-last flex justify-center lg:order-none lg:col-span-2 lg:pb-2">
+          <div className="order-last flex justify-center lg:order-none lg:pb-2">
             <a
               href="#slicing-lab"
-              className="inline-flex items-center gap-2 rounded-full border border-[#F6F4EA]/20 bg-[#0F2D1E]/60 px-4 py-2 text-xs font-medium tracking-wide text-[#F6F4EA]/85 backdrop-blur transition hover:border-[#A3E635] hover:text-[#A3E635]"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--theme-cream)]/20 bg-[var(--theme-bg)]/60 px-4 py-2 text-xs font-medium tracking-wide text-[var(--theme-cream)]/85 backdrop-blur transition hover:border-[var(--theme-accent)] hover:text-[var(--theme-accent)]"
             >
               <span>Scroll Slicing Lab</span>
-              <ArrowDown className="h-3.5 w-3.5 animate-bounce text-[#A3E635]" />
+              <ArrowDown className="h-3.5 w-3.5 animate-bounce text-[var(--theme-accent)]" />
             </a>
           </div>
 
           {/* Bottom-Right Angled Vegetable Lineup (Protein Snap Shop Archetype) */}
-          <div className="flex items-center justify-center gap-2 sm:gap-3 lg:col-span-5 lg:justify-end">
+          <div className="flex min-w-0 items-center justify-center gap-1.5 sm:gap-3 lg:justify-end">
             <button
               onClick={() => switchTo((activeIdx - 1 + VEGETABLES.length) % VEGETABLES.length)}
               aria-label="Previous vegetable"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#F6F4EA]/35 bg-[#0F2D1E]/65 text-[#F6F4EA] backdrop-blur transition hover:border-[#A3E635] hover:bg-[#A3E635] hover:text-[#0F2D1E] active:scale-95"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--theme-cream)]/35 bg-[var(--theme-bg)]/65 text-[var(--theme-cream)] backdrop-blur transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-accent)] hover:text-[var(--theme-accent-ink)] active:scale-95 sm:h-11 sm:w-11"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
 
-            <div className="flex items-end gap-2 sm:gap-3">
+            <div className="flex items-end gap-1.5 sm:gap-3">
               {VEGETABLES.map((veg, idx) => {
                 const isSelected = idx === activeIdx;
                 const leans = [-9, -3, 4, 10];
@@ -912,14 +985,14 @@ export function HeroStage({
                     onClick={() => switchTo(idx)}
                     aria-pressed={isSelected}
                     aria-label={`Select ${veg.name}`}
-                    className="group relative flex h-24 w-16 flex-col items-center justify-center rounded-2xl transition-all duration-300 sm:h-28 sm:w-20"
+                    className="group relative flex h-[74px] w-12 flex-col items-center justify-center rounded-2xl transition-all duration-300 min-[420px]:w-14 sm:h-28 sm:w-20"
                   >
-                    <span className="pointer-events-none absolute -top-9 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#F6F4EA] px-2.5 py-1 text-[11px] font-bold text-[#0F2D1E] opacity-0 shadow-lg transition group-hover:opacity-100">
+                    <span className="pointer-events-none absolute -top-9 left-1/2 z-30 hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--theme-cream)] px-2.5 py-1 text-[11px] font-bold text-[var(--theme-accent-ink)] opacity-0 shadow-lg transition group-hover:opacity-100 md:block">
                       {veg.name}
                     </span>
 
                     {count > 0 && (
-                      <span className="absolute right-0.5 top-0.5 z-20 grid h-5 min-w-5 place-items-center rounded-full bg-[#A3E635] px-1 text-[10px] font-extrabold text-[#0F2D1E] shadow">
+                      <span className="absolute right-0 top-0 z-20 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--theme-accent)] px-1 text-[9px] font-extrabold text-[var(--theme-accent-ink)] shadow sm:right-0.5 sm:top-0.5 sm:h-5 sm:min-w-5 sm:text-[10px]">
                         {count}
                       </span>
                     )}
@@ -929,7 +1002,7 @@ export function HeroStage({
                       alt={veg.name}
                       decoding="async"
                       loading="eager"
-                      className="h-16 w-16 object-contain transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-20 sm:w-20"
+                      className="h-12 w-12 object-contain transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] min-[420px]:h-14 min-[420px]:w-14 sm:h-20 sm:w-20"
                       style={{
                         transform: isSelected
                           ? 'translateY(-10px) scale(1.22) rotate(0deg)'
@@ -943,7 +1016,7 @@ export function HeroStage({
                     {isSelected && (
                       <span
                         aria-hidden="true"
-                        className="mt-1 block h-1 w-9 rounded-full bg-[#A3E635] shadow-[0_0_12px_#A3E635]"
+                        className="mt-1 block h-1 w-7 rounded-full bg-[var(--theme-accent)] shadow-[0_0_12px_var(--theme-accent)] sm:w-9"
                       />
                     )}
                   </button>
@@ -954,7 +1027,7 @@ export function HeroStage({
             <button
               onClick={() => switchTo((activeIdx + 1) % VEGETABLES.length)}
               aria-label="Next vegetable"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#F6F4EA]/35 bg-[#0F2D1E]/65 text-[#F6F4EA] backdrop-blur transition hover:border-[#A3E635] hover:bg-[#A3E635] hover:text-[#0F2D1E] active:scale-95"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--theme-cream)]/35 bg-[var(--theme-bg)]/65 text-[var(--theme-cream)] backdrop-blur transition hover:border-[var(--theme-accent)] hover:bg-[var(--theme-accent)] hover:text-[var(--theme-accent-ink)] active:scale-95 sm:h-11 sm:w-11"
             >
               <ArrowRight className="h-4 w-4" />
             </button>

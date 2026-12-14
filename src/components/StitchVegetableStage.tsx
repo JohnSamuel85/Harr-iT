@@ -65,12 +65,12 @@ export function StitchVegetableStage({
           onCanvasSlice?.();
         }
       }}
-      className="group relative flex h-full w-full cursor-pointer items-center justify-center outline-none"
+      className="stitch-stage-root group relative flex h-full w-full cursor-pointer items-center justify-center outline-none"
       style={{ perspective: '1200px' }}
     >
       {/* Dynamic soft botanical drop shadow on floor */}
       <div
-        className="produce-floor-shadow pointer-events-none absolute bottom-4 left-1/2 h-9 w-[66%] -translate-x-1/2 rounded-full transition-transform duration-500 ease-out"
+        className="produce-floor-shadow pointer-events-none absolute bottom-2 left-1/2 h-7 w-[64%] -translate-x-1/2 rounded-full transition-transform duration-500 ease-out sm:bottom-4 sm:h-9 sm:w-[66%]"
         style={{
           transform: `translate(-50%, 0) scale(${1 + split * 0.25}, 1)`,
           opacity: 0.75 - split * 0.15,
@@ -99,7 +99,7 @@ export function StitchVegetableStage({
             draggable={false}
             decoding="async"
             loading="eager"
-            className="produce-bob max-h-[340px] max-w-[340px] object-contain drop-shadow-[0_28px_36px_rgba(4,16,10,0.52)] sm:max-h-[410px] sm:max-w-[410px]"
+            className="produce-bob max-h-[82%] max-w-[82%] object-contain drop-shadow-[0_28px_36px_rgba(4,16,10,0.52)] sm:max-h-[380px] sm:max-w-[380px] lg:max-h-[410px] lg:max-w-[410px]"
             style={{ '--r0': '0deg', '--dur': '4.4s', '--delay': '0s' } as React.CSSProperties}
           />
         </div>
@@ -122,8 +122,8 @@ export function StitchVegetableStage({
                 className="absolute flex items-center justify-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
                 style={{
                   zIndex: piece.zIndex,
-                  width: `clamp(${Math.round(piece.baseWidthPx * 0.56)}px, ${Math.round(piece.baseWidthPx / 12)}vw, ${piece.baseWidthPx}px)`,
-                  transform: `translate3d(calc(${tx}px + var(--cx, 0) * ${piece.depthParallax}px), calc(${ty}px + var(--cy, 0) * ${piece.depthParallax * 0.7}px), ${idx * 18}px) rotate(${rot}deg) scale(${sc})`,
+                  width: `clamp(${Math.round(piece.baseWidthPx * 0.48)}px, ${Math.round(piece.baseWidthPx / 12)}vw, ${piece.baseWidthPx}px)`,
+                  transform: `translate3d(calc(${tx}px * var(--split-scale, 1) + var(--cx, 0) * ${piece.depthParallax}px), calc(${ty}px * var(--split-scale, 1) + var(--cy, 0) * ${piece.depthParallax * 0.7}px), ${idx * 18}px) rotate(${rot}deg) scale(${sc})`,
                 }}
               >
                 <img
@@ -153,7 +153,7 @@ export function StitchVegetableStage({
         >
           <div
             ref={slashRef}
-            className="h-[3px] w-[125%] rounded-full bg-gradient-to-r from-transparent via-[#E9FFBA] to-transparent opacity-0 shadow-[0_0_24px_rgba(183,240,79,0.95)]"
+            className="h-[3px] w-[125%] rounded-full bg-gradient-to-r from-transparent via-[var(--theme-accent-bright)] to-transparent opacity-0 shadow-[0_0_24px_var(--theme-accent)]"
           />
         </div>
       </div>

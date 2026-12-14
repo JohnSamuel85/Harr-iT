@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HeroStage } from '@/components/HeroStage';
 import { ScrollSlicingLab } from '@/components/ScrollSlicingLab';
 import { HarvestCutsSection } from '@/components/HarvestCutsSection';
@@ -47,6 +47,34 @@ export function App() {
   const boxPillRef = useRef<HTMLButtonElement | null>(null);
   const flyingElRef = useRef<HTMLImageElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const activeVeg = VEGETABLES[activeIdx];
+
+  // Apply the active vegetable's palette across root CSS variables and mobile browser chrome
+  useLayoutEffect(() => {
+    const t = activeVeg.theme;
+    const root = document.documentElement;
+    root.style.setProperty('--theme-bg', t.backdrop);
+    root.style.setProperty('--theme-bg-secondary', t.backdropSecondary);
+    root.style.setProperty('--theme-surface-dark', t.surfaceDark);
+    root.style.setProperty('--theme-surface-card', t.surfaceCard);
+    root.style.setProperty('--theme-accent', t.accentLime);
+    root.style.setProperty('--theme-accent-bright', t.accentBright);
+    root.style.setProperty('--theme-accent-ink', t.accentInk);
+    root.style.setProperty('--theme-accent-rgb', t.accentRgb);
+    root.style.setProperty('--theme-bg-rgb', t.bgRgb);
+    root.style.setProperty('--theme-light-bg', t.lightBg);
+    root.style.setProperty('--theme-light-ink', t.lightInk);
+    root.style.setProperty('--theme-light-muted', t.lightMuted);
+    root.style.setProperty('--theme-light-rgb', t.lightRgb);
+    root.style.setProperty('--theme-cream', t.creamTint);
+    root.style.setProperty('--theme-cream-rgb', t.creamRgb);
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', t.backdrop);
+    }
+  }, [activeVeg]);
 
   const packedCounts = useMemo(() => {
     const map: Record<VegetableId, number> = {
@@ -152,7 +180,7 @@ export function App() {
   };
 
   return (
-    <div id="top" className="min-h-screen bg-[#0F2D1E] text-[#F6F4EA]">
+    <div id="top" className="min-h-screen overflow-x-clip bg-[var(--theme-bg)] text-[var(--theme-cream)] transition-colors duration-300">
       <HeroStage
         activeIdx={activeIdx}
         onSelectVegetable={(idx) => {
@@ -194,6 +222,7 @@ export function App() {
       />
 
       <PrepWorkflowFooter
+        activeVeg={activeVeg}
         onOpenBoxDrawer={() => {
           setDrawerMode('box');
           setDrawerOpen(true);
@@ -218,14 +247,14 @@ export function App() {
       {toast && (
         <aside
           aria-live="polite"
-          className="fixed right-5 top-20 z-40 flex max-w-[360px] items-center gap-3 rounded-2xl border border-[#0F2D1E]/15 bg-[#F6F4EA] p-3 text-[#0F2D1E] shadow-2xl"
+          className="fixed inset-x-4 bottom-4 top-auto z-40 mx-auto flex max-w-[380px] items-center gap-3 rounded-2xl border border-[var(--theme-light-ink)]/15 bg-[var(--theme-light-bg)] p-3 text-[var(--theme-light-ink)] shadow-2xl transition-colors duration-300 sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-20"
         >
           <img src={toast.veg.sprites.slice} alt="" className="h-11 w-11 shrink-0 object-contain" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-extrabold">
               Added {toast.qty} × {toast.veg.name}
             </p>
-            <p className="truncate text-[11px] text-[#27543B]">{toast.cutName}</p>
+            <p className="truncate text-[11px] text-[var(--theme-light-muted)]">{toast.cutName}</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -234,7 +263,7 @@ export function App() {
                 setToast(null);
                 setBadgeBumpKey((k) => k + 1);
               }}
-              className="text-xs font-bold underline underline-offset-2 hover:text-[#14532D]"
+              className="text-xs font-bold underline underline-offset-2 hover:text-[var(--theme-bg-secondary)]"
             >
               Undo
             </button>
@@ -244,7 +273,7 @@ export function App() {
                 setDrawerMode('box');
                 setDrawerOpen(true);
               }}
-              className="rounded-full bg-[#0F2D1E] px-3 py-1.5 text-xs font-bold text-[#A3E635] hover:bg-[#14532D]"
+              className="rounded-full bg-[var(--theme-bg)] px-3 py-1.5 text-xs font-bold text-[var(--theme-accent)] transition-colors duration-300 hover:bg-[var(--theme-bg-secondary)]"
             >
               View box
             </button>

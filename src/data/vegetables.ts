@@ -65,10 +65,22 @@ export interface VegetableItem {
   theme: {
     backdrop: string;
     backdropSecondary: string;
+    surfaceDark: string;
+    surfaceCard: string;
     grainColors: [string, string, string, string];
     accentLime: string;
+    accentBright: string;
+    accentInk: string;
+    accentRgb: string;
+    bgRgb: string;
     wordTint: string;
     cardTint: string;
+    lightBg: string;
+    lightInk: string;
+    lightMuted: string;
+    lightRgb: string;
+    creamTint: string;
+    creamRgb: string;
   };
   sprites: {
     whole: string;
@@ -110,12 +122,24 @@ export const VEGETABLES: VegetableItem[] = [
     prepTimeSavedMin: 9,
     origin: 'Morning Harvest · 3-Stage RO Washed',
     theme: {
-      backdrop: '#133122',
-      backdropSecondary: '#4A1D18',
-      grainColors: ['#0F2D1E', '#1E462F', '#4A1F1A', '#A3E635'],
-      accentLime: '#B7F04F',
-      wordTint: 'rgba(246, 244, 234, 0.94)',
-      cardTint: '#1A3E2B',
+      backdrop: '#280D0B',
+      backdropSecondary: '#782019',
+      surfaceDark: '#1E0907',
+      surfaceCard: '#36120F',
+      grainColors: ['#1A0706', '#3B110E', '#7E1E17', '#FF7E5F'],
+      accentLime: '#FF7E5F',
+      accentBright: '#FF9B82',
+      accentInk: '#220806',
+      accentRgb: '255, 126, 95',
+      bgRgb: '40, 13, 11',
+      wordTint: 'rgba(255, 243, 238, 0.94)',
+      cardTint: '#36120F',
+      lightBg: '#FDF4F0',
+      lightInk: '#2B0C09',
+      lightMuted: '#732D26',
+      lightRgb: '43, 12, 9',
+      creamTint: '#FDF4F0',
+      creamRgb: '253, 244, 240',
     },
     sprites: {
       whole: '/stitch/tomato-whole.png',
@@ -297,12 +321,24 @@ export const VEGETABLES: VegetableItem[] = [
     prepTimeSavedMin: 12,
     origin: 'Nasik Ridge Harvest · Net-Weighed After Peeling',
     theme: {
-      backdrop: '#122E21',
-      backdropSecondary: '#3E1C36',
-      grainColors: ['#0F2D1E', '#1E4632', '#441C3A', '#A3E635'],
-      accentLime: '#BDF558',
-      wordTint: 'rgba(246, 244, 234, 0.94)',
-      cardTint: '#1D3C2C',
+      backdrop: '#1F0D22',
+      backdropSecondary: '#621E5A',
+      surfaceDark: '#160818',
+      surfaceCard: '#2B1230',
+      grainColors: ['#140616', '#2F1034', '#681E5E', '#F08AE6'],
+      accentLime: '#F08AE6',
+      accentBright: '#F7AEEF',
+      accentInk: '#1E0721',
+      accentRgb: '240, 138, 230',
+      bgRgb: '31, 13, 34',
+      wordTint: 'rgba(252, 242, 251, 0.94)',
+      cardTint: '#2B1230',
+      lightBg: '#FCF5FB',
+      lightInk: '#260B29',
+      lightMuted: '#6B2F6E',
+      lightRgb: '38, 11, 41',
+      creamTint: '#FCF5FB',
+      creamRgb: '252, 245, 251',
     },
     sprites: {
       whole: '/stitch/onion-whole.png',
@@ -484,12 +520,24 @@ export const VEGETABLES: VegetableItem[] = [
     prepTimeSavedMin: 11,
     origin: 'Ooty Highland Soil · Hydro-Cooled at 1°C',
     theme: {
-      backdrop: '#113021',
-      backdropSecondary: '#47280E',
-      grainColors: ['#0F2D1E', '#1F4B2C', '#5C3110', '#B6E649'],
-      accentLime: '#C5F45E',
-      wordTint: 'rgba(246, 244, 234, 0.94)',
-      cardTint: '#1B3D29',
+      backdrop: '#241206',
+      backdropSecondary: '#82390B',
+      surfaceDark: '#1A0C04',
+      surfaceCard: '#331A09',
+      grainColors: ['#170A03', '#3A1C08', '#873B0B', '#FFA03A'],
+      accentLime: '#FFA03A',
+      accentBright: '#FFB866',
+      accentInk: '#210F03',
+      accentRgb: '255, 160, 58',
+      bgRgb: '36, 18, 6',
+      wordTint: 'rgba(255, 246, 235, 0.94)',
+      cardTint: '#331A09',
+      lightBg: '#FDF7EE',
+      lightInk: '#291405',
+      lightMuted: '#753D14',
+      lightRgb: '41, 20, 5',
+      creamTint: '#FDF7EE',
+      creamRgb: '253, 247, 238',
     },
     sprites: {
       whole: '/stitch/carrot-whole.png',
@@ -702,12 +750,24 @@ export const VEGETABLES: VegetableItem[] = [
     prepTimeSavedMin: 16,
     origin: 'Trellis Greenbelt · Tender Young Selection',
     theme: {
-      backdrop: '#0E3320',
+      backdrop: '#0F2D1E',
       backdropSecondary: '#1E5B32',
-      grainColors: ['#0B2618', '#154B2B', '#287233', '#A3E635'],
-      accentLime: '#B6F542',
+      surfaceDark: '#0B2217',
+      surfaceCard: '#133926',
+      grainColors: ['#0A2015', '#15442A', '#266E36', '#A3E635'],
+      accentLime: '#A3E635',
+      accentBright: '#B7F04F',
+      accentInk: '#0F2D1E',
+      accentRgb: '163, 230, 53',
+      bgRgb: '15, 45, 30',
       wordTint: 'rgba(246, 244, 234, 0.95)',
-      cardTint: '#16452B',
+      cardTint: '#133926',
+      lightBg: '#F6F4EA',
+      lightInk: '#0F2D1E',
+      lightMuted: '#27543B',
+      lightRgb: '15, 45, 30',
+      creamTint: '#F6F4EA',
+      creamRgb: '246, 244, 234',
     },
     sprites: {
       whole: '/stitch/ridge-gourd-whole.png',

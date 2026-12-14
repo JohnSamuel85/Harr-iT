@@ -2,9 +2,10 @@ import { ArrowUpRight, Clock, Droplets, Leaf, PackageCheck, ShoppingBag } from '
 import AnimatedContent from '@/components/AnimatedContent';
 import Grainient from '@/components/Grainient';
 import Magnet from '@/components/Magnet';
-import { VEGETABLES, type VegetableId } from '@/data/vegetables';
+import { VEGETABLES, type VegetableId, type VegetableItem } from '@/data/vegetables';
 
 interface PrepWorkflowFooterProps {
+  activeVeg: VegetableItem;
   onOpenBoxDrawer: () => void;
   onJumpToVeg: (idx: number) => void;
   totalPacked: number;
@@ -37,15 +38,15 @@ const STEPS = [
   },
 ];
 
-export function PrepWorkflowFooter({ onOpenBoxDrawer, onJumpToVeg, totalPacked }: PrepWorkflowFooterProps) {
+export function PrepWorkflowFooter({ activeVeg, onOpenBoxDrawer, onJumpToVeg, totalPacked }: PrepWorkflowFooterProps) {
   return (
     <footer
       id="prep-process"
-      className="relative overflow-hidden bg-[#0A2015] py-20 text-[#F6F4EA] md:py-24"
+      className="relative overflow-hidden bg-[var(--theme-surface-dark)] py-16 text-[var(--theme-cream)] transition-colors duration-300 sm:py-20 md:py-24"
     >
       <div className="pointer-events-none absolute inset-0 opacity-50">
         <Grainient
-          colors={['#0A2015', '#14442A', '#1E5C34', '#A3E635']}
+          colors={activeVeg.theme.grainColors}
           type="linear"
           angle={130}
           speed={0.35}
@@ -57,21 +58,21 @@ export function PrepWorkflowFooter({ onOpenBoxDrawer, onJumpToVeg, totalPacked }
       </div>
       <div className="botanical-grain absolute inset-0" />
 
-      <div className="relative z-10 mx-auto max-w-[1360px] px-5 md:px-10">
-        <div className="flex flex-col justify-between gap-6 border-b border-[#F6F4EA]/12 pb-12 md:flex-row md:items-end">
+      <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-5 md:px-10">
+        <div className="flex flex-col justify-between gap-6 border-b border-[var(--theme-cream)]/12 pb-10 md:flex-row md:items-end md:pb-12">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#A3E635]">
-              How PrepIt Keeps Vegetables Electric
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--theme-accent)]">
+              How HARR-!T Keeps Vegetables Electric
             </p>
             <h2 className="font-display mt-2 text-4xl uppercase leading-[0.94] tracking-[-0.02em] sm:text-6xl">
               FARM COOL TO PAN READY.
             </h2>
           </div>
 
-          <Magnet padding={40} magnetStrength={0.25}>
+          <Magnet padding={16} magnetStrength={6} maxOffset={8} className="w-full sm:w-auto">
             <button
               onClick={onOpenBoxDrawer}
-              className="inline-flex items-center gap-3 rounded-full bg-[#A3E635] px-6 py-3.5 text-sm font-bold text-[#0F2D1E] shadow-xl transition hover:bg-[#B7F04F] active:scale-95"
+              className="inline-flex w-full items-center justify-center gap-3 whitespace-nowrap rounded-full bg-[var(--theme-accent)] px-6 py-3.5 text-sm font-bold text-[var(--theme-accent-ink)] shadow-xl transition hover:bg-[var(--theme-accent-bright)] active:scale-95 sm:w-auto"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Build Your Prep Box ({totalPacked})</span>
@@ -86,21 +87,21 @@ export function PrepWorkflowFooter({ onOpenBoxDrawer, onJumpToVeg, totalPacked }
             const Icon = step.icon;
             return (
               <AnimatedContent key={step.title} distance={32} delay={i * 0.08} duration={0.65}>
-                <div className="flex h-full flex-col justify-between rounded-3xl border border-[#F6F4EA]/12 bg-[#0F2D1E]/75 p-6 backdrop-blur-md">
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-[var(--theme-cream)]/12 bg-[var(--theme-bg)]/75 p-6 backdrop-blur-md transition-colors duration-300">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-[#A3E635]/15 px-3 py-1 text-[11px] font-bold tracking-wider text-[#B7F04F]">
+                      <span className="rounded-full bg-[var(--theme-accent)]/15 px-3 py-1 text-[11px] font-bold tracking-wider text-[var(--theme-accent-bright)]">
                         {step.time}
                       </span>
-                      <Icon className="h-5 w-5 text-[#A3E635]" />
+                      <Icon className="h-5 w-5 text-[var(--theme-accent)]" />
                     </div>
-                    <h3 className="font-display mt-5 text-2xl uppercase tracking-wide text-[#F6F4EA]">
+                    <h3 className="font-display mt-5 text-2xl uppercase tracking-wide text-[var(--theme-cream)]">
                       {step.title}
                     </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-[#F6F4EA]/80">{step.desc}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--theme-cream)]/80">{step.desc}</p>
                   </div>
 
-                  <p className="font-hand mt-6 text-lg text-[#A3E635]/90">0{i + 1} · Verified Cold-Chain</p>
+                  <p className="font-hand mt-6 text-lg text-[var(--theme-accent)]/90">0{i + 1} · Verified Cold-Chain</p>
                 </div>
               </AnimatedContent>
             );
@@ -108,17 +109,17 @@ export function PrepWorkflowFooter({ onOpenBoxDrawer, onJumpToVeg, totalPacked }
         </div>
 
         {/* Bottom Brand Row */}
-        <div className="mt-16 flex flex-col items-start justify-between gap-6 border-t border-[#F6F4EA]/12 pt-8 sm:flex-row sm:items-center">
+        <div className="mt-16 flex flex-col items-start justify-between gap-6 border-t border-[var(--theme-cream)]/12 pt-8 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <span className="font-logo text-3xl font-extrabold text-[#F6F4EA]">
-              Prep<span className="text-[#A3E635]">It</span>
+            <span className="font-logo text-3xl font-extrabold text-[var(--theme-cream)]">
+              HARR-<span className="text-[var(--theme-accent)]">!T</span>
             </span>
-            <span className="text-xs text-[#F6F4EA]/60">
+            <span className="text-xs text-[var(--theme-cream)]/60">
               Fresh Tomato · Red Onion · Organic Carrot · Ridge Gourd
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-xs font-medium text-[#F6F4EA]/80">
+          <div className="flex flex-wrap gap-4 text-xs font-medium text-[var(--theme-cream)]/80">
             {VEGETABLES.map((veg, idx) => (
               <button
                 key={veg.id as VegetableId}
@@ -126,7 +127,7 @@ export function PrepWorkflowFooter({ onOpenBoxDrawer, onJumpToVeg, totalPacked }
                   onJumpToVeg(idx);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="underline-offset-4 hover:text-[#A3E635] hover:underline"
+                className="underline-offset-4 hover:text-[var(--theme-accent)] hover:underline"
               >
                 {veg.name}
               </button>

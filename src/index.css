@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+:root {
+  --prepit-forest: #0f2d1e;
+  --prepit-emerald: #14532d;
+  --prepit-sage: #27543b;
+  --prepit-lime: #a3e635;
+  --prepit-cream: #f6f4ea;
+  --prepit-cream-soft: #ebe7d7;
+  --prepit-ink: #0e2418;
+  --spring-ease: cubic-bezier(0.2, 0.86, 0.31, 1.09);
+  --wipe-ease: cubic-bezier(0.19, 0.75, 0.22, 1);
+  --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --font-logo: "Baloo 2", system-ui, sans-serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+  --font-hand: "Caveat", cursive;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--prepit-forest);
+    color: var(--prepit-cream);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    overflow-x: hidden;
+    background-color: var(--prepit-forest);
+    touch-action: pan-y;
+  }
+
+  #root {
+    min-height: 100svh;
+    width: 100%;
+  }
+
+  ::selection {
+    background-color: var(--prepit-lime);
+    color: var(--prepit-forest);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-logo {
+  font-family: var(--font-logo);
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+/* Blendy-inspired organic idle bobbing animation */
+@keyframes produce-bob {
+  from {
+    transform: translate3d(0, -8px, 0) rotate(calc(var(--r0, 0deg) - 3deg));
+  }
+  to {
+    transform: translate3d(0, 8px, 0) rotate(calc(var(--r0, 0deg) + 3deg));
+  }
+}
+
+/* Protein Snap Shop staggered herb/slice fly-out animation */
+@keyframes herb-float {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--r0, 0deg) - 4deg));
+  }
+  50% {
+    transform: translate3d(var(--dx, 6px), -10px, 0) rotate(calc(var(--r0, 0deg) + 4deg));
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--r0, 0deg) - 4deg));
+  }
+}
+
+/* Crate slot spring drop-in from Protein Snap Shop */
+@keyframes pack-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-25%) rotate(-8deg) scale(1.16);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(1%) rotate(0.5deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Tactile grain overlay (Protein Snap Shop paper/botanical feel) */
+.botanical-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.produce-bob {
+  animation: produce-bob var(--dur, 4.2s) ease-in-out var(--delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.pack-drop {
+  animation: pack-in 0.45s var(--spring-ease) var(--delay, 0s) both;
+}
+
+/* Crisp floor shadows */
+.produce-floor-shadow {
+  background: radial-gradient(closest-side, rgba(6, 22, 14, 0.42), rgba(6, 22, 14, 0));
+  filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .produce-bob,
+  .pack-drop {
+    animation: none !important;
+  }
+}
